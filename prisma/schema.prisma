@@ -1,0 +1,80 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Bank {
+  id BigInt @id @default(autoincrement())
+  name String @db.VarChar(10) @unique
+  codename String @db.VarChar(20) @unique
+  officalUrl String 
+
+  cards Card[]
+
+  @@map("bank_informations")
+}
+
+model Card {
+  id BigInt @id @default(autoincrement())
+  bankId BigInt
+  cardName String @db.VarChar(50)
+  cardOfficalUrl String 
+  status Boolean
+
+  bank Bank @relation(fields: [bankId], references: [id], onDelete: Cascade)
+  rewards CardReward[]
+
+  @@unique([bankId, cardName])
+  @@map("card_informations")
+}
+
+model CardReward {
+  id BigInt @id @default(autoincrement())
+  cardId BigInt
+  category String @db.VarChar(50)
+  merchant String @db.VarChar(100)
+  rewardRate Float
+  rewardType RewardType
+  expiryDate DateTime?
+  isExpiringSoon Boolean @default(false)
+  description String? @db.Text
+  fetchedAt DateTime @default(now())
+  payload Json?
+
+  card Card @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  keywords CardRewardKeyword[]
+
+  @@unique([cardId, category, merchant])
+  @@map("card_reward_informations")
+}
+
+enum RewardType {
+  cash
+  points
+  miles
+}
+
+model CardRewardKeyword {
+  id BigInt @id @default(autoincrement())
+  cardRewardId BigInt
+  keyword String @db.VarChar(100)
+  keywordType CardRewardKeywordType
+  searchVector Unsupported("tsvector")
+
+  reward CardReward @relation(fields: [cardRewardId], references: [id], onDelete: Cascade)
+
+  @@unique([cardRewardId, keywordType, keyword])
+  @@index([keyword], map: "card_reward_keywords_keyword_idx")
+  @@map("card_reward_keywords")
+}
+
+enum CardRewardKeywordType {
+  merchant
+  category
+  keyword
+}
